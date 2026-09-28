@@ -1,0 +1,10 @@
+# MRI-CLIP Teacher Configuration (MRI imaging)
+target: src.models.teachers.mri_clip.MRICLIP
+params:
+  pretrained_path: src/pretrained_models/MRI-CLIP/checkpoints/epoch_40.pt
+  freeze: true
+output_cls_dim: 512
+output_patch_dim: 768
+
+# src/pretrained_models/MRI-CLIP/checkpoints/FNE_epoch38_250.pt
+# src/pretrained_models/MRI-CLIP/checkpoints/epoch_40.pt

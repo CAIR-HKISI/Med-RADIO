@@ -1,0 +1,8 @@
+# CheXFound Teacher Configuration (DINOv2-based chest X-ray foundation model)
+# Requires config.yaml and teacher_checkpoint.pth in pretrained_dir
+target: src.models.teachers.chexfound.CheXFound
+params:
+  pretrained_dir: /path/to/pretrained_models/chexfound
+  freeze: true
+output_cls_dim: 1024
+output_patch_dim: 1024

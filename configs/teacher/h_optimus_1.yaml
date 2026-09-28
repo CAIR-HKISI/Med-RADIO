@@ -1,0 +1,8 @@
+# H-optimus-1 Teacher Configuration (Bioptimus pathology foundation model)
+# Weights auto-downloaded from hf-hub:bioptimus/H-optimus-1
+target: src.models.teachers.h_optimus_1.HOptimus1
+params:
+  pretrained: true
+  freeze: true
+output_cls_dim: 1536
+output_patch_dim: 1536

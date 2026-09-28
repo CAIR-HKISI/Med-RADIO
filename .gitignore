@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Experiments & logs
+experiments/
+wandb/
+logs/
+results/
+kernel_meta/
+*.log
+
+# Weights & data (never commit)
+*.pt
+*.pth
+*.pth.tar
+*.ckpt
+*.safetensors
+*.bin
+src/pretrained_models/
+pretrained_models/
+checkpoint_*/
+OOD_datasets/
+data/
+datasets/
+
+# Caches
+.cache/
+**/hf_cache/
+**/.cache/
+
+# Local overrides
+configs/local/
+*.local.yaml

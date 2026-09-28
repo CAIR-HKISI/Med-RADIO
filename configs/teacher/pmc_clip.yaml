@@ -1,0 +1,8 @@
+
+# PMC Teacher Configuration
+target: src.models.teachers.pmc_clip.PMCCLIP
+params:
+  pretrained_path: vector-institute/open-pmc-clip
+  freeze: true
+output_cls_dim: 768
+output_patch_dim: 768

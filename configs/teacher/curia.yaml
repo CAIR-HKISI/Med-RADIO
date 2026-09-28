@@ -1,0 +1,7 @@
+# Curia Teacher Configuration (CT or MRI imaging foundation model)
+target: src.models.teachers.curia.Curia
+params:
+  pretrained_path: raidium/curia  # HuggingFace repo
+  freeze: true
+output_cls_dim: 768
+output_patch_dim: 768

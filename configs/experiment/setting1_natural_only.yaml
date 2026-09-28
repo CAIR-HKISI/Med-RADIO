@@ -1,0 +1,100 @@
+# Setting 1: Natural Teacher Only (Baseline)
+# Train student encoder with only natural domain teacher (DINOv2)
+# Optimized version using teacher config references
+
+experiment_name: setting1_natural_only
+
+# SwanLab Configuration (可选)
+swanlab_project: med-encoder-smg
+swanlab_mode: cloud  # Options: 'cloud', 'local', 'disabled'
+tags: [setting1, natural_only, baseline]
+
+# ============================================
+# Student Configuration
+# ============================================
+student:
+  config_path: configs/student/vit_b_16.yaml
+
+# ============================================
+# Teacher Configurations (Reference-based)
+# ============================================
+# Natural Domain Teachers
+general_teachers:
+  - config_path: configs/teacher/dinov2.yaml
+    weight: 1.0  # Overall teacher weight
+    token_weights:
+      cls: 1.0      # CLS token distillation weight
+      patch: 0.5    # Patch tokens distillation weight
+  
+  # Multi-teacher examples (uncomment to use):
+  # - config_path: configs/teacher/dinov3.yaml
+  #   weight: 0.8
+  #   token_weights:
+  #     cls: 1.0
+  #     patch: 0.5
+  # 
+  # - config_path: configs/teacher/siglip2.yaml
+  #   weight: 0.6
+  #   token_weights:
+  #     cls: 1.0
+  #     patch: 0.0  # SigLIP2 typically uses cls-only
+
+# Medical Domain Teachers (empty for this setting)
+medical_teachers: []
+
+# Dataset names (keys from src/data/data.py train_dir)
+dataset_names:
+  - imagenet
+
+# ============================================
+# Training Hyperparameters
+# ============================================
+training:
+  epochs: 100
+  learning_rate: 1.0e-4
+  batch_size: 128
+  image_size: 224
+  warmup_epochs: 10
+  optimizer: adamw
+  weight_decay: 0.05
+
+# ============================================
+# Loss Configuration
+# ============================================
+loss:
+  # Domain weights
+  general_weight: 1.0
+  medical_weight: 0.0
+  
+  # Loss type configuration
+  type: mse  # Options: mse, cosine, smooth_l1, l1, mixed
+  
+  # Mixed loss configuration (only used when type=mixed)
+  mixed_losses:
+    cosine: 0.7
+    l1: 0.3
+  
+  # Feature normalization
+  normalize_features: true
+
+# ============================================
+# Token Configuration
+# ============================================
+token_config:
+  student:
+    extract_cls: true
+    extract_patches: true
+    pool_patches: mean  # Options: mean, max, attention
+  teacher:
+    extract_cls: true
+    extract_patches: true
+    pool_patches: mean
+
+# ============================================
+# Advanced Options
+# ============================================
+advanced:
+  mixed_precision: true
+  gradient_clip: 1.0
+  save_checkpoint_every: 10
+  evaluate_every: 5

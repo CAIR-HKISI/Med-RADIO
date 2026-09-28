@@ -1,0 +1,9 @@
+# Virchow2 Teacher Configuration (Paige AI pathology foundation model)
+# NOTE: Gated model — request access at https://huggingface.co/paige-ai/Virchow2
+# Weights auto-downloaded from hf-hub:paige-ai/Virchow2
+target: src.models.teachers.virchow2.Virchow2
+params:
+  pretrained: true
+  freeze: true
+output_cls_dim: 1280
+output_patch_dim: 1280

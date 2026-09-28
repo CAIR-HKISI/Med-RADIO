@@ -1,0 +1,7 @@
+# GPFM Teacher Configuration (General-Purpose Foundation Model for pathology)
+target: src.models.teachers.gpfm.GPFM
+params:
+  pretrained_path: None
+  freeze: true
+output_cls_dim: 1024
+output_patch_dim: 1024

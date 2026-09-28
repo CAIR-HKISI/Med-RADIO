@@ -1,0 +1,7 @@
+# Monet Teacher Configuration (Dermatology imaging)
+target: src.models.teachers.monet.Monet
+params:
+  pretrained_path: chanwkim/monet
+  freeze: true
+output_cls_dim: 1024
+output_patch_dim: 1024

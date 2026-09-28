@@ -1,0 +1,7 @@
+# EndoViT Teacher Configuration (Endoscopy imaging)
+target: src.models.teachers.endovit.EndoViT
+params:
+  pretrained_path: egeozsoy/EndoViT
+  freeze: true
+output_cls_dim: 768
+output_patch_dim: 768

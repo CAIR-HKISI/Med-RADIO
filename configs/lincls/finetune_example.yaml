@@ -1,0 +1,41 @@
+# finetune_example.yaml
+# 微调实验配置示例
+# 可直接用于 scripts/train_lincls_new.py 或 finetune 脚本
+
+batch_size: 64          # 每个batch的样本数
+epochs: 2              # 总训练轮数
+warmup_epochs: 0         # warmup轮数
+image_size: 224          # 输入图片尺寸, echocare 256 
+weight_decay: 0.01       # 权重衰减
+num_workers: 4           # dataloader线程数
+swanlab_project: med-encoder-finetune   # SwanLab项目名
+wandb_mode: online      # wandb记录模式: online/offline/disabled
+experiment_name: finetune_example_imagenet_weight   # 实验名称
+experiment_notes: "微调多数据集串行评测示例"  # 实验备注
+blr: 5e-5                # 基础学习率 echocare 1E-4
+lr: null                 # 指定学习率（如不指定则自动计算）
+resume: null             # 断点恢复路径
+# pretrained: /path/to/weights_or_project/weights/v_3_bs512_e20_half_cycle_lr_vit-l/epoch_019_encoder.pt # 预训练模型路径
+# pretrained: /path/to/weights_or_project/weights/v_3_w_unimed_bs512_e20_half_cycle_lr_vit-l/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_3_w_imagenet_unimed_bs512_e20_half_cycle_lr_vit-l/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_3_w_imagenet_bs512_e20_half_cycle_lr_vit-l/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_4/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_4/mlp_1/epoch_019_encoder.p
+# pretrained: /path/to/weights_or_project/weights/v_4/add_multimodal_data_mlp_1/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_4/add_multimodal_data_ori_mlp/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_4/add_multimodal_data_ori_mlp_us_unimed/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_5/ct_curia/epoch_019_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_3_bs32_base/epoch_010_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_3_bs32_base/epoch_006_encoder.pt
+# pretrained: /path/to/weights_or_project/weights/v_3_bs32_base_unimed/epoch_006_encoder.pt
+# 
+# pretrained: /path/to/weights_or_project/weights/v_3_bs32_base/epoch_006_encoder.pt # base
+# pretrained: /path/to/weights_or_project/weights/v_3_bs32_base_unimed/epoch_006_encoder.pt # base+unimed_b
+# pretrained: /path/to/weights_or_project/weights/v_3_bs28_sota/epoch_006_encoder.pt  # base(sota)
+pretrained: /path/to/weights_or_project/weights/v_3_bs24_sota_unimed_l/epoch_006_encoder.pt # base(sota)+unimed_l
+# pretrained: /path/to/weights_or_project/weights/v_3_bs24_sota_unimed_l_vit_b/epoch_006_encoder.pt # base(sota)+unimed_l_vit_b
+# 
+model_name: unimed_b # 模型名称（如clip_student vit_student, qwen3_vit panderm rad_dino curia 等）
+freeze: false          # 是否冻结encoder（true为线性探测，false为finetune）
+
+# python scripts/train_lincls_new.py --config configs/lincls/finetune_example.yaml

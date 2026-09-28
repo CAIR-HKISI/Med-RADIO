@@ -1,0 +1,7 @@
+# PanDerm Teacher Configuration (Dermatology imaging)
+target: src.models.teachers.panderm.PanDerm
+params:
+  pretrained_path: src/pretrained_models/panderm/panderm_ll_data6_checkpoint-499.pth
+  freeze: true
+output_cls_dim: 1024
+output_patch_dim: 1024

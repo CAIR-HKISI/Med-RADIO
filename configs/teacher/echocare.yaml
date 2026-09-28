@@ -1,0 +1,7 @@
+# EchoCare Teacher Configuration (Ultrasound imaging)
+target: src.models.teachers.echocare.EchoCare
+params:
+  pretrained_path: /src/pretrained_models/echocare/echocare_encoder.pth
+  freeze: true
+output_cls_dim: None 
+output_patch_dim: 2048

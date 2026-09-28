@@ -1,0 +1,37 @@
+# Offline teacher feature extraction config (Setting-2 medical-only).
+# See plan in /memories/session/plan.md.
+#
+# - `spatial_teacher` MUST be one of the entries in `teachers`. Its
+#   `extract_patch` is auto-forced to true so we can compute the 576x576 GT
+#   similarity matrix at training time.
+# - For pure-cls teachers, leave `extract_patch: false` to keep cache small.
+
+output_root: /path/to/pretrain_data/med_encoder/feat_cache_setting2
+
+modalities: [CT, MRI, US, Derm, Histo]
+
+# Teacher selected as the spatial reference. Patch tokens of this teacher are
+# cached for every medical modality and used to build the gt similarity matrix
+# at training time (see compute_spatial_loss in offline_distillation_trainer).
+spatial_teacher: unimed_b
+
+teachers:
+  # Layer 2 (medical general) + spatial reference
+  - name: unimed_b
+    config_path: configs/teacher/unimed_b.yaml
+    modalities: [CT, MRI, US, Derm, Histo]
+    extract_patch: true     # spatial teacher
+
+  # Layer 3 (modality-specific). cls only.
+  - name: mri_clip
+    config_path: configs/teacher/mri_clip.yaml
+    modalities: [MRI]
+  - name: urfm
+    config_path: configs/teacher/urfm.yaml
+    modalities: [US]
+  - name: panderm
+    config_path: configs/teacher/panderm.yaml
+    modalities: [Derm]
+  - name: gpfm
+    config_path: configs/teacher/gpfm.yaml
+    modalities: [Histo]

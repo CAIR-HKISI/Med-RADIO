@@ -1,0 +1,7 @@
+# RETFound-DINOv3 Teacher Configuration (DINOv3 pre-trained retinal foundation model)
+target: src.models.teachers.retfound.RETFoundDINOv3
+params:
+  pretrained_path: /path/to/pretrained_models/retfound_dinov3/retfound_dinov3.pth
+  freeze: true
+output_cls_dim: 1024
+output_patch_dim: 1024

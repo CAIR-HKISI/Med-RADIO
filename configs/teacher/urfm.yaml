@@ -1,0 +1,7 @@
+# URFM Teacher Configuration (Ultrasound imaging)
+target: src.models.teachers.urfm.URFM
+params:
+  pretrained_path: src/pretrained_models/urfm/mae_vit_base_patch16_dec768d8b_all_biomedclip_1199.pth
+  freeze: true
+output_cls_dim: 768
+output_patch_dim: 768

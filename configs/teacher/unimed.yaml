@@ -1,0 +1,7 @@
+# UniMed Teacher Configuration
+target: src.models.teachers.unimed.UniMed
+params:
+  pretrained_path: src/pretrained_models/unimed/unimed_clip_vit_l14_large_text_encoder.pt
+  freeze: true
+output_cls_dim: 768
+output_patch_dim: 1024

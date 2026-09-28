@@ -1,0 +1,45 @@
+# Offline teacher feature extraction config matching
+# configs/experiment/setting2_medical_only_uinmed_2.yaml.
+#
+# Teacher set (all "medical specific", no separate general/imagenet layer):
+#   * unimed   -> multi_modal, MRI, Derm   (also serves as spatial reference)
+#   * curia    -> CT
+#   * urfm     -> US
+#   * gpfm     -> Histo
+#
+# - `spatial_teacher` MUST be one of the entries in `teachers`. Its
+#   `extract_patch` is auto-forced to true so we can compute the spatial GT
+#   similarity matrix at training time.
+# - We extend `unimed.modalities` to ALL six modalities so its patch tokens
+#   are cached everywhere; this lets the spatial loss apply uniformly even
+#   on modalities where unimed is not the cls teacher.
+
+output_root: /path/to/pretrain_data/med_encoder/feat_cache_setting2_unimed
+
+modalities: [multi_modal, CT, MRI, US, Derm, Histo]
+
+# Teacher selected as the spatial reference. Patch tokens of this teacher are
+# cached for every modality and used to build the GT similarity matrix at
+# training time (see compute_spatial_loss in offline_distillation_trainer).
+spatial_teacher: unimed
+
+teachers:
+  # Cross-modality CLIP-style teacher + spatial reference. Cached on every
+  # modality so spatial loss can always be computed.
+  - name: unimed
+    config_path: configs/teacher/unimed.yaml
+    modalities: [multi_modal, CT, MRI, US, Derm, Histo]
+    extract_patch: true       # spatial teacher
+
+  # Modality-specific cls teachers.
+  - name: curia
+    config_path: configs/teacher/curia.yaml
+    modalities: [CT]
+
+  - name: urfm
+    config_path: configs/teacher/urfm.yaml
+    modalities: [US]
+
+  - name: gpfm
+    config_path: configs/teacher/gpfm.yaml
+    modalities: [Histo]

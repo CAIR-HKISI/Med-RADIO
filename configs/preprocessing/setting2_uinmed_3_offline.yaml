@@ -1,0 +1,38 @@
+# Offline teacher-feature extraction matching the 7-teacher setting that
+# powers configs/experiment/setting2_medical_only_uinmed_3.yaml (= EXP-5).
+#
+# Differences from setting2_offline.yaml:
+#   * 7 modalities instead of 5: + multi_modal, + Xray.
+#   * Spatial teacher is `unimed` (L variant) — the cross-modality teacher
+#     used in the online exp5 yaml.  unimed is cached for ALL medical
+#     modalities so the spatial loss applies uniformly.
+#   * Adds chexfound (Xray specialist).
+
+output_root: /path/to/pretrain_data/med_encoder/feat_cache_setting2_uinmed_3
+
+modalities: [multi_modal, CT, MRI, US, Derm, Histo, Xray]
+
+spatial_teacher: unimed
+
+teachers:
+  # Cross-modality teacher + spatial reference. Cached on every modality.
+  - name: unimed
+    config_path: configs/teacher/unimed.yaml
+    modalities: [multi_modal, MRI, Derm, Xray]
+    extract_patch: true
+
+  - name: curia
+    config_path: configs/teacher/curia.yaml
+    modalities: [CT]
+
+  - name: urfm
+    config_path: configs/teacher/urfm.yaml
+    modalities: [US]
+
+  - name: gpfm
+    config_path: configs/teacher/gpfm.yaml
+    modalities: [Histo]
+
+  # - name: chexfound
+  #   config_path: configs/teacher/chexfound.yaml
+  #   modalities: [Xray]

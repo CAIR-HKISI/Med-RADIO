@@ -1,0 +1,7 @@
+# Biomed Teacher Configuration
+target: src.models.teachers.bmca_clip.BMCACLIP
+params:
+  pretrained_path: BIOMEDICA/BMC_CLIP_CF
+  freeze: true
+output_cls_dim: 512
+output_patch_dim: 768

@@ -1,0 +1,9 @@
+# Lingshu (Qwen2.5-ViT) Teacher Configuration
+target: src.models.students.medencoder_s.Medencoder
+params:
+  enc_type: src.models.students.qwen25_vit.Qwen25ViT
+  enc_config:
+    pretrained_path: src/pretrained_models/lingshu
+    freeze: true
+output_cls_dim: None
+output_patch_dim: 1280
