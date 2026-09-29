@@ -1,7 +1,0 @@
-# uni2
-target: src.models.teachers.uni_2.UNI2
-params:
-  pretrained_path: src/pretrained_models/uni2/pytorch_model.bin
-  freeze: true
-output_cls_dim: 1536
-output_patch_dim: 0

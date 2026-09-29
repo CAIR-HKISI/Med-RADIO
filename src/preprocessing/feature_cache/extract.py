@@ -67,7 +67,7 @@ def extract_shard(
         teachers: name -> nn.Module (already on device, eval).
         teacher_transforms: name -> PIL->Tensor transform.
         extract_patch: name -> bool, whether to also save patch_tokens.
-        device: NPU/GPU/CPU device for teacher forward.
+        device: CUDA device for teacher forward.
         batch_size: forward batch size (per process).
         resume: skip shard if already complete.
         expected_keys: tar member suffixes that must appear (for resume probe).
@@ -87,10 +87,7 @@ def extract_shard(
         for name, t in teachers.items()
     }
 
-    # Prefetched (decode + transform) batches via a DataLoader.
-    # NOTE: lossless offline pipeline -- each teacher transform is applied
-    # directly to the original PIL image (no shared 224 intermediate). See
-    # ``feature_cache/dataset.py`` for the contract.
+    # Prefetch decode+transform via DataLoader (no shared 224 intermediate).
     ds = OfflineTeacherDataset(image_tar_path, teacher_transforms)
     loader = torch.utils.data.DataLoader(
         ds,
@@ -103,11 +100,8 @@ def extract_shard(
     )
 
     autocast_device_type = None
-    if autocast_dtype is not None:
-        if hasattr(torch, 'npu') and getattr(torch.npu, 'is_available', lambda: False)():
-            autocast_device_type = 'npu'
-        elif torch.cuda.is_available():
-            autocast_device_type = 'cuda'
+    if autocast_dtype is not None and torch.cuda.is_available():
+        autocast_device_type = 'cuda'
 
     n_written = 0
     pbar = None

@@ -1,0 +1,75 @@
+# Offline feature-cache distillation (same teachers as distill_online.yaml).
+#
+# 1) Extract:
+#      accelerate launch scripts/extract_teacher_features.py \
+#        --config configs/preprocessing/extract_features.yaml
+# 2) Train:
+#      accelerate launch --multi_gpu --num_processes 6 scripts/train_offline.py \
+#        --config configs/experiment/distill_offline.yaml
+
+experiment_name: distill_offline
+
+swanlab_project: Med-RADIO
+swanlab_description: "Offline (cached-feature) distillation."
+tags: [offline, cached]
+
+offline:
+  feat_root: /path/to/feat_cache_med_radio
+  spatial_teacher: unimed
+  teachers_per_modality:
+    multi_modal: [unimed]
+    CT:          [unimed, curia]
+    MRI:         [unimed, curia]
+    US:          [unimed, urfm]
+    Derm:        [unimed, panderm]
+    Histo:       [unimed, gpfm]
+  teacher_roles:
+    medical_general_name: null
+    medical_specific_names:
+      multi_modal: unimed
+      CT:          curia
+      MRI:         curia
+      US:          urfm
+      Derm:        panderm
+      Histo:       gpfm
+
+student:
+  config_path: configs/student/vit_l_16.yaml
+  target: src.models.students.distill_student_offline.DistillStudentOffline
+  output_cls_dim: 1024
+  spatial_dim: 1024
+  enable_spatial: true
+
+medical_specific_teachers:
+  - { config_path: configs/teacher/unimed.yaml,  modality: multi_modal, weight: 1.486,   output_cls_dim: 768 }
+  - { config_path: configs/teacher/curia.yaml,   modality: CT,          weight: 0.791,   output_cls_dim: 768 }
+  - { config_path: configs/teacher/curia.yaml,   modality: MRI,         weight: 0.791,   output_cls_dim: 768 }
+  - { config_path: configs/teacher/urfm.yaml,    modality: US,          weight: 333.333, output_cls_dim: 768 }
+  - { config_path: configs/teacher/panderm.yaml, modality: Derm,        weight: 7.874,   output_cls_dim: 768 }
+  - { config_path: configs/teacher/gpfm.yaml,    modality: Histo,       weight: 1.239,   output_cls_dim: 1024 }
+
+data:
+  dataset_names: [multi_modal, CT, MRI, US, Derm, Histo]
+  sampling: { mode: balanced, samples_per_dataset: 180000 }
+  batch_size: 32
+  num_workers: 8
+  image_size: 224
+
+training:
+  epochs: 10
+  learning_rate: 1.0e-4
+  optimizer: adamw
+  weight_decay: 0.05
+  warmup_epochs: 1
+
+loss:
+  type: angle
+  spatial_weight: 1.0
+  spatial_target_side: 24
+  spatial_teacher_name: unimed
+  orthogonality_weight: 0.01
+  balancer:
+    name: uniform
+
+advanced:
+  gradient_clip: 1.0

@@ -22,12 +22,10 @@ class Curia(nn.Module):
     def forward(self, x):
         # Extract pixel_values tensor from BatchFeature or dict
         if hasattr(x, 'pixel_values'):
-            x = x.pixel_values  # BatchFeature 用属性访问
+            x = x.pixel_values  # BatchFeature
         elif isinstance(x, dict):
-            x = x['pixel_values']  # 字典用键访问
-        print(f"Input tensor shape: {x.shape}")
+            x = x['pixel_values']  #
         x = x.squeeze(3)
-        print(f"Input tensor shape: {x.shape}")
         # Remove extra dimensions if shape is [B, 1, C, H, W] -> [B, C, H, W]
         while x.dim() > 4:
             x = x.squeeze(1)
@@ -53,10 +51,10 @@ def get_curia_trans():
     return AutoImageProcessor.from_pretrained("raidium/curia", trust_remote_code=True)
 
 # def get_curia_trans():
-#     """返回兼容torchvision的transform，用于线性探测
+# """torchvisiontransform
     
-#     Curia基于DINOv2，使用单通道灰度图输入
-#     需要确保processor输出1通道而不是3通道
+# CuriaDINOv2
+# processor13
 #     """
 #     base_processor = AutoImageProcessor.from_pretrained("raidium/curia", trust_remote_code=True)
     
@@ -66,19 +64,19 @@ def get_curia_trans():
 #             self.processor = processor
             
 #         def __call__(self, images, **kwargs):
-#             # 如果输入是PIL Image，转换为灰度
+# PIL Image
 #             if isinstance(images, Image.Image):
-#                 images = images.convert('L')  # 强制转为灰度
+# images = images.convert('L')
 #             elif isinstance(images, list):
 #                 images = [img.convert('L') if isinstance(img, Image.Image) else img for img in images]
             
-#             # 使用原始processor处理（现在输入已经是灰度）
+# processor
 #             result = self.processor(images, **kwargs)
             
 #             return result
         
 #         def __getattr__(self, name):
-#             # 转发其他属性访问到原始processor
+# processor
 #             return getattr(self.processor, name)
         
 #         def __repr__(self):

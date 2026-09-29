@@ -1,33 +1,12 @@
 """
-Stream-level multi-teacher loss balancers for the modality-stream
-distillation setup used in this repo.
+Stream-level multi-teacher loss balancers for modality-stream distillation.
 
-Unlike the K-feature balancers in this package
-(``AMTMLCLSBalancer`` / ``AdaLossCLSBalancer`` / ``UncertaintyCLSBalancer``),
-which assume every one of K teachers gives a feature for every input,
-the trainer here pairs each image with a *single* teacher per stream
-(modality_specific_<modality>, optional medical_general_<modality>,
-optional imagenet). Per step the trainer ends up with a small dict
+Each image is paired with a single teacher per stream. Per step the trainer
+produces ``stream_losses: Dict[str, Tensor]`` and a balancer combines them.
 
-    stream_losses : Dict[str, Tensor]   # scalar tensor per active stream
-
-and we want a balancer to combine them into one scalar.
-
-Three balancers share this interface:
-
-    UniformStreamBalancer       -- static yaml weights (exp1 all-ones, exp5
-                                   LP-divergence-inverse).
-    UncertaintyStreamBalancer   -- Kendall'18 learnable log-variance per stream.
-    AdaLossStreamBalancer       -- AdaLoss (EMA-inverse) weights per stream.
-
-All balancers register one slot per *stream name*. Streams not present in
-a particular batch are simply skipped (no NaN, no ghost gradient, EMAs
-not advanced).
-
-Note on lam_cos / lam_l1: the trainer's ``compute_distillation_loss``
-already produces a single scalar per stream (cosine *or* angle). We do
-NOT recompose cos+SmoothL1 here. Those two hyperparameters appear in the
-yaml only because the K-feature variants in this package use them.
+- UniformStreamBalancer -- static yaml weights (default: 1/Disp; baseline: 1.0)
+- UncertaintyStreamBalancer -- Kendall'18 learnable log-variance per stream
+- AdaLossStreamBalancer -- EMA-inverse weights per stream
 """
 
 from __future__ import annotations

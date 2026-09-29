@@ -14,7 +14,7 @@ class CLIPStudent(nn.Module):
         super().__init__()
         if False:
             config = CLIPVisionConfig.from_pretrained(pretrained_path)
-            self.encoder = CLIPVisionModel.from_config(config)  # 不加载预训练权重
+            self.encoder = CLIPVisionModel.from_config(config)  #
         if True:  
             self.encoder = CLIPVisionModel.from_pretrained(pretrained_path)
         self.processor = AutoImageProcessor.from_pretrained(pretrained_path)

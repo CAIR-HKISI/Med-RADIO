@@ -14,7 +14,7 @@ class ViTStudent(nn.Module):
         super().__init__()
         if False:
             config = AutoConfig.from_pretrained(pretrained_path)
-            self.encoder = AutoModel.from_config(config)  # 不加载预训练权重
+            self.encoder = AutoModel.from_config(config)  #
         if True:  
             self.encoder = AutoModel.from_pretrained(pretrained_path)
         self.processor = AutoImageProcessor.from_pretrained(pretrained_path)
@@ -46,13 +46,13 @@ if __name__ == '__main__':
     print(processor)
     model = ViTStudent()
 
-    # 加载自定义encoder权重前，打印部分参数
-    encoder_ckpt_path = 'C:/LocalProject/SMG/med_encoder_ckp/epoch_050_encoder.pt'  # 路径根据实际情况修改
+    # encoder
+    encoder_ckpt_path = '/path/to/checkpoints'  #
     param_name = 'embeddings.patch_embeddings.projection.weight'
     print(f"Before loading: {model.encoder.state_dict()[param_name].view(-1)[:5]}")
 
     encoder_state = torch.load(encoder_ckpt_path, map_location='cpu')
-    load_result = model.encoder.load_state_dict(encoder_state, strict=False)  # strict=False可兼容部分缺失/多余参数
+    load_result = model.encoder.load_state_dict(encoder_state, strict=False)  # strict=False/
     print(f"load_state_dict result: {load_result}")
     print(f"After loading: {model.encoder.state_dict()[param_name].view(-1)[:5]}")
 

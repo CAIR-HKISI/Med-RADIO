@@ -1,0 +1,18 @@
+# python scripts/train_lincls.py --config configs/lincls/finetune.yaml
+
+batch_size: 64
+epochs: 50
+warmup_epochs: 0
+image_size: 224
+weight_decay: 0.01
+num_workers: 4
+swanlab_project: Med-RADIO-finetune
+swanlab_mode: online
+experiment_name: finetune
+experiment_notes: "Full fine-tuning on internal benchmarks"
+blr: 5.0e-5
+lr: 5.0e-5
+resume: null
+pretrained: /path/to/experiments/distill_online/checkpoints/epoch_009.pt
+model_name: vit_student
+freeze: false

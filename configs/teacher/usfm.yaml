@@ -1,7 +1,0 @@
-# USFM Teacher Configuration (Ultrasound imaging)
-target: src.models.teachers.usfm.USFM
-params:
-  pretrained_path: src/pretrained_models/usfm/USFM_latest.pth
-  freeze: true
-output_cls_dim: 768
-output_patch_dim: 768

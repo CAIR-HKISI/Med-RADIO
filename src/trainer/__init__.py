@@ -1,11 +1,11 @@
-"""Training modules for medical encoder."""
+"""Training modules for Med-RADIO."""
 
 from .base_trainer import BaseTrainer
 from .distillation_trainer import DistillationTrainer
-from .lincls_trainer import LinearClassificationTrainer
+from .offline_distillation_trainer import OfflineDistillationTrainer
 
 __all__ = [
-    'BaseTrainer',
-    'DistillationTrainer', 
-    'LinearClassificationTrainer',
+    "BaseTrainer",
+    "DistillationTrainer",
+    "OfflineDistillationTrainer",
 ]

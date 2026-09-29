@@ -81,7 +81,7 @@ class URFM(nn.Module):
         # Extract cls_token and patch_tokens directly after blocks
         cls_token = x[:, 0]
         patch_tokens = x[:, 1:]
-        # print(cls_token.shape, patch_tokens.shape)  # torch.Size([1, 768]) torch.Size([1, 196, 768])  # 注释掉，避免训练日志冗余
+        # print(cls_token.shape, patch_tokens.shape) # torch.Size([1, 768]) torch.Size([1, 196, 768]) #
         
         return self.fc(cls_token), self.fc(patch_tokens)
 

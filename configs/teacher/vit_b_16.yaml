@@ -1,7 +1,0 @@
-# ViT-Base/16 Teacher Configuration
-target: src.models.students.vit_student.ViTStudent
-params:
-  pretrained_path: google/vit-base-patch16-224
-  freeze: false
-output_cls_dim: 768
-output_patch_dim: 768

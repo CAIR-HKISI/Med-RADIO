@@ -8,8 +8,12 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 import torch
 import torch.nn as nn
-import swanlab
 from accelerate import Accelerator
+
+try:
+    import swanlab
+except ImportError:  # optional dependency
+    swanlab = None
 
 
 class BaseTrainer:
@@ -82,15 +86,11 @@ class BaseTrainer:
         """Setup metric logging.
 
         Two sinks (each enabled independently):
-          * **swanlab** -- primary online dashboard. Enabled by default;
-            disable with ``logging.swanlab_enabled: false`` in the yaml or
-            by setting ``SWANLAB_DISABLE=1``. Project / workspace are
-            pinned to ``Med-RADIO`` / ``CHU`` (overridable via the yaml's
-            ``swanlab_project`` / ``swanlab_workspace``).
-          * **JSONL**   -- always-on local file
-            ``<exp_dir>/logs/metrics.jsonl``. One json record per
-            ``log_metrics`` call, suitable for downstream pandas analysis
-            (see :mod:`src.balancing.analysis`).
+          * **swanlab** -- optional online dashboard. Requires the ``swanlab``
+            package. Disable with ``logging.swanlab_enabled: false`` or
+            ``SWANLAB_DISABLE=1``. Override project/workspace via
+            ``swanlab_project`` / ``swanlab_workspace`` in the yaml.
+          * **JSONL** -- always-on local file ``<exp_dir>/logs/metrics.jsonl``.
         """
         self.swanlab_run = None
         self.metrics_jsonl = None
@@ -104,23 +104,25 @@ class BaseTrainer:
         exp_name = self.config.get('experiment_name', 'experiment')
 
         # ---------- swanlab ---------- #
-        swanlab_enabled = log_cfg.get('swanlab_enabled', True) and (
-            os.getenv('SWANLAB_DISABLE') in (None, '', '0')
+        swanlab_enabled = (
+            swanlab is not None
+            and log_cfg.get('swanlab_enabled', True)
+            and os.getenv('SWANLAB_DISABLE') in (None, '', '0')
         )
         if swanlab_enabled:
             try:
-                self.swanlab_run = swanlab.init(
+                init_kwargs = dict(
                     project=self.config.get('swanlab_project', 'Med-RADIO'),
-                    workspace=self.config.get('swanlab_workspace', 'CHU'),
                     experiment_name=exp_name,
-                    description=self.config.get(
-                        'swanlab_description',
-                        self.config.get('wandb_notes', ''),
-                    ),
+                    description=self.config.get('swanlab_description', ''),
                     config=self.config,
                     logdir=str(self.log_dir),
                     mode=self.config.get('swanlab_mode', 'cloud'),
                 )
+                workspace = self.config.get('swanlab_workspace')
+                if workspace:
+                    init_kwargs['workspace'] = workspace
+                self.swanlab_run = swanlab.init(**init_kwargs)
             except Exception as e:
                 print(f"[BaseTrainer] swanlab init failed: {e}")
                 self.swanlab_run = None

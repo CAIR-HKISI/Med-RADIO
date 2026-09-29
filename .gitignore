@@ -21,6 +21,7 @@ venv/
 # Experiments & logs
 experiments/
 wandb/
+swanlab/
 logs/
 results/
 kernel_meta/
@@ -36,9 +37,8 @@ kernel_meta/
 src/pretrained_models/
 pretrained_models/
 checkpoint_*/
-OOD_datasets/
-data/
-datasets/
+/data/
+/datasets/
 
 # Caches
 .cache/

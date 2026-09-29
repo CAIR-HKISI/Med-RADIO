@@ -1,10 +1,10 @@
-# ViT-Base/16 Student Configuration (wrapped with Medencoder for distillation)
-target: src.models.students.medencoder_s.Medencoder
+# ViT-Base/16 student (
+target: src.models.students.distill_student.DistillStudent
 params:
   enc_type: src.models.students.vit_student.ViTStudent
   enc_config:
     pretrained_path: google/vit-base-patch16-224
     freeze: false
-  # z_channels, general_dims, medical_dims will be auto-filled by train_new.py
+  # z_channels, general_dims, medical_dims are filled by scripts/train.py
 output_cls_dim: 768
 output_patch_dim: 768

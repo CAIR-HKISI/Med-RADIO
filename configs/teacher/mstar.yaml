@@ -1,7 +1,0 @@
-# mSTAR Teacher Configuration (Multi-modal Self-supervised Transformer for Retina)
-# Weights auto-downloaded from hf-hub:Wangyh/mSTAR
-target: src.models.teachers.mstar.MSTAR
-params:
-  freeze: true
-output_cls_dim: 1024
-output_patch_dim: 1024

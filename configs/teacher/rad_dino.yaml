@@ -1,7 +1,0 @@
-# X Ray configration for Rad-DINO teacher model
-target: src.models.teachers.RAD_DINO.RAD_DINO # src/models/teachers/RAD_DINO.py
-params:
-  pretrained_path: None # auto download weights
-  freeze: true  # 冻结模型参数    
-output_cls_dim: 768
-output_patch_dim: 768

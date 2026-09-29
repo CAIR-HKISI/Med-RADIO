@@ -1,7 +1,0 @@
-# PubMed Teacher Configuration
-target: src.models.teachers.pubmed_clip.PubMedCLIP
-params:
-  pretrained_path: flaviagiammarino/pubmed-clip-vit-base-patch32
-  freeze: true
-output_cls_dim: 768
-output_patch_dim: 768

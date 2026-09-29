@@ -1,9 +1,8 @@
 """
-核心统计计算模块 - 教师模型输出的离线统计（GPU加速版）
+ - GPU
 
-实现：
-1. 平均方向 μ_y = E[y] / ||E[y]||（单位向量）
-2. 角度分散度 Disp(Θ_y) = E[Θ(y, μ_y)^2]
+1. μ_y = E[y] / ||E[y]||
+2. Disp(Θ_y) = E[Θ(y, μ_y)^2]
 """
 
 import torch
@@ -16,15 +15,14 @@ def compute_angle(
     epsilon: float = 1e-8
 ) -> torch.Tensor:
     """
-    计算两个向量之间的角度
     Θ(a, b) = arccos(clip((a·b) / (|a||b|), -1, 1))
     
     Args:
-        vec_a: 向量a, shape (..., D)
-        vec_b: 向量b, shape (..., D)
-        epsilon: 数值稳定性参数
+ vec_a: a, shape (..., D)
+ vec_b: b, shape (..., D)
+ epsilon: 
     Returns:
-        角度（弧度）, 范围 [0, π]
+ , [0, π]
     """
     norm_a = torch.clamp(torch.norm(vec_a, dim=-1, keepdim=True), min=epsilon)
     norm_b = torch.clamp(torch.norm(vec_b, dim=-1, keepdim=True), min=epsilon)
@@ -40,17 +38,16 @@ def compute_average_direction(
     epsilon: float = 1e-8
 ) -> torch.Tensor:
     """
-    计算平均方向（单位向量）
     μ_y = E[y] / ||E[y]||
     
     Args:
-        vectors: 向量数组, shape (N, D)
-        epsilon: 数值稳定性参数
+ vectors: , shape (N, D)
+ epsilon: 
     Returns:
-        单位向量, shape (D,)
+ , shape (D,)
     """
     if len(vectors) == 0:
-        raise ValueError("向量集合不能为空")
+        raise ValueError("")
     
     mean_vector = torch.mean(vectors, dim=0)
     norm = torch.norm(mean_vector)
@@ -67,18 +64,17 @@ def compute_angular_dispersion(
     epsilon: float = 1e-8
 ) -> float:
     """
-    计算角度分散度
     Disp(Θ_y) = E[Θ(y, μ_y)^2]
     
     Args:
-        vectors: 向量数组, shape (N, D)
-        mean_direction: 预计算的平均方向（可选）
-        epsilon: 数值稳定性参数
+ vectors: , shape (N, D)
+ mean_direction: 
+ epsilon: 
     Returns:
-        角度分散度（弧度²）
+ ²
     """
     if len(vectors) == 0:
-        raise ValueError("向量集合不能为空")
+        raise ValueError("")
     
     if mean_direction is None:
         mean_direction = compute_average_direction(vectors, epsilon=epsilon)
@@ -96,21 +92,17 @@ def compute_teacher_statistics(
     include_auxiliary: bool = True
 ) -> dict:
     """
-    计算教师模型的统计信息
     
-    核心统计量：
-    - μ_y (mean_direction): 平均方向单位向量
-    - Disp(Θ_y) (angular_dispersion): 角度分散度
+ - μ_y (mean_direction): 
+ - Disp(Θ_y) (angular_dispersion): 
     
     Args:
-        vectors: 输出向量数组, shape (N, D)
-        teacher_id: 教师ID
-        epsilon: 数值稳定性参数
-        include_auxiliary: 是否包含辅助统计信息（mean_norm, std_norm）
+ vectors: , shape (N, D)
+ teacher_id: ID
+ epsilon: 
+ include_auxiliary: mean_norm, std_norm
     Returns:
-        包含统计信息的字典
     """
-    # 核心统计量
     mean_direction = compute_average_direction(vectors, epsilon=epsilon)
     angular_dispersion = compute_angular_dispersion(
         vectors, mean_direction=mean_direction, epsilon=epsilon
@@ -123,7 +115,6 @@ def compute_teacher_statistics(
         "angular_dispersion": angular_dispersion,  # Disp(Θ_y)
     }
     
-    # 可选的辅助统计信息
     if include_auxiliary:
         norms = torch.norm(vectors, dim=-1)
         result.update({

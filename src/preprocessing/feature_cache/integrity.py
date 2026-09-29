@@ -19,7 +19,7 @@ def scan_shard(path: str) -> Dict[str, set]:
                 continue
             # name = "{key}.{suffix}"
             stem = m.name
-            # strip last 2 dots? names look like "abc.cls.unimed_b.npy" so we
+            # strip last 2 dots? names look like "abc.cls.unimed.npy" so we
             # must split on the FIRST dot to get the key
             if '.' not in stem:
                 continue

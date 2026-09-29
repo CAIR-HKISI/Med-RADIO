@@ -6,14 +6,14 @@ Differences from :class:`src.trainer.distillation_trainer.DistillationTrainer`:
   :class:`src.data.cached_dataset_manager.CachedMultiDatasetManager`.
 * Adds two extra losses on top of the per-teacher cls (``angle``) loss:
     - **Spatial loss** between the student adapter-projected patch grid and
-      a single chosen *spatial teacher*'s patch grid (default: ``unimed_b``).
+      a single chosen *spatial teacher*'s patch grid (default: ``unimed``).
       We follow MedAlign: bilinearly upsample both grids to a common
       ``spatial_size`` (default 24x24 = 576 tokens), L2-normalise, take
       ``P @ P^T`` to obtain a ``(N, N)`` cosine-sim matrix per sample, and
       MSE against the teacher matrix.
     - **Orthogonality loss** on the student spatial adapter weight ``W``:
       ``\|W W^T - I\|_F^2 / D^2`` to regularise feature decorrelation.
-* Student is :class:`MedencoderOffline`, whose ``forward`` returns a dict
+* Student is :class:`DistillStudentOffline`, whose ``forward`` returns a dict
   with ``cls``, ``patch_tokens``, ``patch_tokens_adapted``, and the two
   projection lists used for cls distillation.
 """
@@ -26,7 +26,6 @@ from typing import Any, Dict, List, Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import wandb
 from accelerate import Accelerator
 from tqdm import tqdm
 
@@ -135,7 +134,7 @@ class OfflineDistillationTrainer(BaseTrainer):
         # cached ``teacher_feats`` dict per modality.
         self.imagenet_teacher_name = teacher_configs.get('imagenet_name', 'vit_b_16')
         self.medical_general_teacher_name = teacher_configs.get(
-            'medical_general_name', 'unimed_b'
+            'medical_general_name', 'unimed'
         )
         # modality -> specific teacher cache name
         self.medical_specific_names: Dict[str, str] = teacher_configs.get(
@@ -148,7 +147,7 @@ class OfflineDistillationTrainer(BaseTrainer):
         self.orthogonality_weight = float(loss_cfg.get('orthogonality_weight', 0.01))
         self.spatial_target_side = int(loss_cfg.get('spatial_target_side', 24))
         # which cached teacher provides the spatial gt
-        self.spatial_teacher_name = loss_cfg.get('spatial_teacher_name', 'unimed_b')
+        self.spatial_teacher_name = loss_cfg.get('spatial_teacher_name', 'unimed')
 
         # cache projector references through unwrap
         unwrapped = self.accelerator.unwrap_model(self.model)
@@ -275,19 +274,18 @@ class OfflineDistillationTrainer(BaseTrainer):
             student_out = self.model(x_enc)
             if not isinstance(student_out, dict):
                 raise RuntimeError(
-                    'OfflineDistillationTrainer expects MedencoderOffline that '
+                    'OfflineDistillationTrainer expects DistillStudentOffline that '
                     'returns a dict; got ' + str(type(student_out))
                 )
 
             student_cls = student_out['cls']
             student_patch_adapted = student_out['patch_tokens_adapted']
 
-            # 始终带梯度的初始 loss（避免 backward 时 grad_out 为 None）
+            # Keep a graph attachment so unused streams still backprop cleanly.
             total_loss = 0.0 * student_cls.mean()
             stream_losses: Dict[str, torch.Tensor] = {}
             metrics: Dict[str, float] = {}
 
-            # 拼接了多个模态，按顺序切片
             offset = 0
             for modality in dataset_names:
                 bs_mod = sum(1 for m in modality_labels if m == modality)
@@ -304,7 +302,7 @@ class OfflineDistillationTrainer(BaseTrainer):
                 feats = teacher_feats_per_mod.get(modality, {})
 
                 # ---------------- cls losses ---------------- #
-                # Layer 1: ImageNet（当前实验未使用，可保留）
+                # Layer 1: ImageNet teacher (optional)
                 if modality == 'imagenet' and self.imagenet_teacher_name in feats:
                     t = self._move(feats[self.imagenet_teacher_name]['cls'], self.device, torch.float32)
                     if 'projections' in student_out and self.imagenet_teacher_name in student_out['projections']:
@@ -315,7 +313,7 @@ class OfflineDistillationTrainer(BaseTrainer):
                     stream_losses['imagenet'] = l
                     metrics['stream/imagenet/raw'] = l.item()
 
-                # Layer 2: medical_general（当前为 None，不触发）
+                # Layer 2: medical generalist (optional)
                 if (modality != 'imagenet'
                         and self.medical_general_teacher_name
                         and self.medical_general_teacher_name in feats
@@ -333,7 +331,7 @@ class OfflineDistillationTrainer(BaseTrainer):
                 # Layer 3: medical_specific
                 spec_name = self.medical_specific_names.get(modality)
                 if spec_name and spec_name in feats:
-                    # 从 student 的 projections 字典中取该教师的投影，并切片
+                    # student projections
                     if 'projections' in student_out and spec_name in student_out['projections']:
                         sp = student_out['projections'][spec_name][start:end]
                     else:
@@ -396,10 +394,10 @@ class OfflineDistillationTrainer(BaseTrainer):
                     total_loss = total_loss + self.orthogonality_weight * l_ortho
                     metrics['aux/ortho'] = l_ortho.item()
 
-            # 确保所有投影器参数都参与梯度图（避免 DDP 报 unused parameters）
+            # DDP unused parameters
             if 'projections' in student_out:
                 for proj_name, proj_tensor in student_out['projections'].items():
-                    # proj_tensor 形状为 (B_mod, dim)，取均值得到一个标量，乘 0 不改变 loss
+                    # Touch unused projectors so DDP sees a grad for every param.
                     total_loss = total_loss + 0.0 * proj_tensor.mean()
             # ---------------- backward ---------------- #
             # self.accelerator.backward(total_loss)
@@ -415,8 +413,8 @@ class OfflineDistillationTrainer(BaseTrainer):
             # ---------------- backward ---------------- #
             self.accelerator.backward(total_loss)
 
-            # ==================== 调试：打印未收到梯度的参数名 ====================
-            if self.accelerator.is_main_process:   # 只在主进程打印，避免刷屏
+            # Debug: report parameters that received no gradient.
+            if self.accelerator.is_main_process:
                 import torch.distributed as dist
                 unused_names = []
                 for name, param in self.model.named_parameters():
@@ -426,7 +424,6 @@ class OfflineDistillationTrainer(BaseTrainer):
                     print(f'[Rank {dist.get_rank()}] Unused parameters (no grad):')
                     for n in unused_names:
                         print(f'  - {n}')
-                    # 如果想直接报错并退出，可以打开下面这行
                     # raise RuntimeError(f'Unused parameters detected: {unused_names}')
             # ======================================================================
 

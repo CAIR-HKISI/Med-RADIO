@@ -1,100 +1,115 @@
-# Med_RADIO
+# Med-RADIO
 
-**Med_RADIO** upgrades a medical vision **generalist** by distilling complementary knowledge from modality **specialists** into a single student encoder. Teachers stay frozen; only the student and lightweight projectors are trained. At inference, teachers and projectors are discarded.
+Official code for **Med-RADIO**, from the
+[Centre for Artificial Intelligence and Robotics (CAIR)](https://www.cair-cas.org.hk/),
+Hong Kong Institute of Science & Innovation, Chinese Academy of Sciences (CAS).
 
-This repository provides the training and evaluation code for **online** and **offline** multi-teacher distillation, plus linear-probing evaluation and teacher-feature statistics tools.
+**Med-RADIO** compresses complementary knowledge from a medical generalist and modality specialists into one student vision encoder via multi-teacher distillation. Teachers stay frozen; only the student and lightweight translator heads are trained. At inference, teachers and translators are discarded.
+
+This repository provides online multi-teacher distillation, optional offline feature-cache training, linear probing / fine-tuning, and teacher angular-dispersion estimation.
+
+**Repository:** [github.com/CAIR-HKISI/Med-RADIO](https://github.com/CAIR-HKISI/Med-RADIO)
 
 ## Features
 
-- Multi-teacher distillation with teacher-specific projectors
-- **Online** distillation (teachers loaded at train time)
-- **Offline** distillation (cached teacher features; lower memory)
-- Modality-aligned data streams and loss / stream balancing
-- Linear probing (`lincls`) evaluation
-- Teacher feature statistics utilities (`teacher_stats/`)
+- Modality-aligned multi-teacher distillation
+- Dispersion-balanced angular loss, plus uniform / uncertainty / AdaLoss balancing
+- Optional offline feature-cache distillation (lower GPU memory)
+- Linear probing and full fine-tuning evaluation
+- Teacher feature statistics (`teacher_stats/`)
 
-## Code layout
+## Layout
 
 ```text
-src/
-  balancing/        # stream / loss balancers
-  data/             # online & offline datasets
-  models/           # student encoders + teacher wrappers
-  preprocessing/    # offline teacher feature cache
-  trainer/          # online & offline trainers, lincls
-  utils/
-scripts/            # train / extract / lincls entrypoints
-configs/            # experiment, teacher, student, lincls YAMLs
-teacher_stats/      # teacher feature analysis scripts
+src/            # distillation core (models, data, trainer, balancing)
+scripts/        # train / extract / lincls entrypoints
+configs/        # experiment, teacher, student YAMLs
+docs/           # method notes
+tools/          # optional shard prep + balancing analysis
+teacher_stats/  # Disp(Θ) estimation
 ```
 
-Teacher **wrappers** live under `src/models/teachers/*.py`. Upstream teacher codebases and checkpoints are **not** bundled; install or download them separately and point configs / defaults to your local paths.
+Default teachers: UniMed, Curia, URFM, PanDerm, GPFM. Upstream teacher codebases and checkpoints are **not** bundled.
+
+Training defaults to **CUDA GPUs** via Hugging Face Accelerate. Metrics log to local `metrics.jsonl` and optionally [SwanLab](https://swanlab.cn/).
 
 ## Install
 
 ```bash
-git clone <this-repo-url> Med_RADIO
-cd Med_RADIO
-pip install -r requirements.txt
+git clone https://github.com/CAIR-HKISI/Med-RADIO.git
+cd Med-RADIO
+pip install -e .
+# or: pip install -r requirements.txt
 ```
 
-Edit YAML configs under `configs/` and replace `/path/to/...` placeholders with your data, cache, and weight roots.
+Edit YAML configs under `configs/` and replace `/path/to/...` placeholders. UniMed teachers need the UniMed OpenCLIP build available as `src.models.teachers.open_clip_unimed` (or on `PYTHONPATH`); it is not vendored here.
 
-## Quickstart
-
-### Online distillation
+## Quickstart (online)
 
 ```bash
-accelerate launch --multi_gpu --num_processes 8 \
-  scripts/train_new.py \
-  --config configs/experiment/setting2_medical_only.yaml
+accelerate launch --multi_gpu --num_processes 6 \
+  scripts/train.py \
+  --config configs/experiment/distill_online.yaml \
+  --mixed-precision fp16
 ```
 
-### Offline distillation
+| Config | Role |
+|--------|------|
+| `configs/experiment/distill_online.yaml` | Default multi-teacher recipe |
+| `configs/experiment/balance_uniform.yaml` | Uniform balancing |
+| `configs/experiment/balance_uncertainty.yaml` | Uncertainty balancing |
+| `configs/experiment/balance_adaloss.yaml` | AdaLoss balancing |
+| `configs/experiment/distill_no_generalist.yaml` | Without generalist teacher |
+| `configs/experiment/distill_vit_base.yaml` | ViT-Base student |
+
+Estimate angular dispersions with `teacher_stats/` before changing the static `weight` fields in `distill_online.yaml`.
+
+### Linear probing / fine-tuning
 
 ```bash
-# 1) Cache teacher features (one-time)
-python scripts/extract_teacher_features.py \
-  --config configs/preprocessing/setting2_offline.yaml
-
-# 2) Train student on cached features
-accelerate launch --multi_gpu --num_processes 8 \
-  scripts/train_new_offline.py \
-  --config configs/experiment/setting2_medical_only_offline.yaml
+python scripts/train_lincls.py --config configs/lincls/linear_probe.yaml
+python scripts/train_lincls.py --config configs/lincls/finetune.yaml
 ```
 
-NPU / Ascend launchers under `scripts/` are optional examples; the Python entrypoints are the primary interface.
+## Customize for your project
 
-### Linear probing
+1. **Teachers** — add or edit a YAML under `configs/teacher/` (`target`, checkpoint path, `output_cls_dim`).
+2. **Streams** — in an experiment YAML under `configs/experiment/`, list `medical_specific_teachers` (one entry per modality) and set matching `data.dataset_names`.
+3. **Weights** — set each stream `weight` (start from `1.0`, or ≈ `1/Disp` via `teacher_stats/`); pick `loss.balancer.name` as `uniform` / `uncertainty` / `adaloss`.
+4. **Data** — set `data.roots` (or `data.train_dir`) in the experiment YAML, or edit defaults in `src/data/wds_streams.py`.
+5. **Train** — `accelerate launch scripts/train.py --config configs/experiment/<your_recipe>.yaml`.
+6. **Inference** — load the checkpoint and use only `student.encoder` (drop teachers and translators).
+
+## Optional: offline distillation
+
+Lower-memory path that caches teacher features once, then trains the student without loading teachers. Details: [`docs/offline_distillation.md`](docs/offline_distillation.md).
 
 ```bash
-python scripts/train_lincls_cached.py \
-  --config configs/lincls/lincls_example.yaml
+accelerate launch scripts/extract_teacher_features.py \
+  --config configs/preprocessing/extract_features.yaml
+
+accelerate launch --multi_gpu --num_processes 6 \
+  scripts/train_offline.py \
+  --config configs/experiment/distill_offline.yaml
 ```
 
-More detail: [`src/docs/offline_distillation.md`](src/docs/offline_distillation.md), [`src/docs/loss_balancing.md`](src/docs/loss_balancing.md).
+Balancing notes: [`docs/loss_balancing.md`](docs/loss_balancing.md). Optional helpers: `tools/`, `teacher_stats/`.
 
 ## Data and weights
 
 This release is **code-only**:
 
-- Medical images / WebDataset shards are not redistributed. Prepare your own corpus (e.g. UniMed-CLIP-style WDS) and set paths in configs.
+- Medical images / WebDataset shards are not redistributed. Prepare your own modality-aligned corpus (six streams: `multi_modal`, `CT`, `MRI`, `US`, `Derm`, `Histo`) and set paths via `data.roots` / `data.train_dir`.
 - Teacher and student checkpoints are not included. Download upstream teacher weights yourself; publish or download student weights separately if available.
-
-## Citation
-
-If you use this code, please cite the Med_RADIO paper (bibtex to be updated upon publication).
-
-```bibtex
-@inproceedings{medradio,
-  title={Med_RADIO},
-  author={},
-  year={2026}
-}
-```
 
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
 Third-party teacher models retain their own licenses; obtain and use them according to upstream terms.
+
+---
+
+**Centre for Artificial Intelligence and Robotics (CAIR), Hong Kong Institute of Science & Innovation, Chinese Academy of Sciences (CAS)**
+
+[Website](https://www.cair-cas.org.hk/) · [GitHub](https://github.com/CAIR-HKISI) · [Hugging Face](https://huggingface.co/CAIR-HKISI)

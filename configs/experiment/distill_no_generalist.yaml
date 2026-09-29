@@ -1,0 +1,44 @@
+# Distill without the generalist (UniMed / multi_modal) stream.
+
+experiment_name: distill_no_generalist
+
+swanlab_project: Med-RADIO
+swanlab_description: ""
+tags: [variant, no_generalist, online]
+
+student:
+  config_path: configs/student/vit_l_16.yaml
+
+medical_specific_teachers:
+  - { config_path: configs/teacher/curia.yaml,   modality: CT,    weight: 0.791,   token_weights: { cls: 1.0, patch: 1.0 } }
+  - { config_path: configs/teacher/curia.yaml,   modality: MRI,   weight: 0.791,   token_weights: { cls: 1.0, patch: 1.0 } }
+  - { config_path: configs/teacher/urfm.yaml,    modality: US,    weight: 333.333, token_weights: { cls: 1.0, patch: 1.0 } }
+  - { config_path: configs/teacher/panderm.yaml, modality: Derm,  weight: 7.874,   token_weights: { cls: 1.0, patch: 1.0 } }
+  - { config_path: configs/teacher/gpfm.yaml,    modality: Histo, weight: 1.239,   token_weights: { cls: 1.0, patch: 1.0 } }
+
+data:
+  dataset_names: [CT, MRI, US, Derm, Histo]
+  sampling: { mode: balanced, samples_per_dataset: 180000 }
+  batch_size: 32
+  num_workers: 8
+  image_size: 224
+
+training:
+  epochs: 10
+  learning_rate: 1.0e-4
+  optimizer: adamw
+  weight_decay: 0.05
+  warmup_epochs: 1
+
+loss:
+  type: angle
+  balancer:
+    name: uniform
+
+advanced:
+  max_keep_ckpt: 20
+  mixed_precision: true
+  gradient_clip: 1.0
+  save_checkpoint_every: 1
+  evaluate_every: 1
+  modality_sampling: balanced

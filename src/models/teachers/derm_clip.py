@@ -1,1 +1,0 @@
-# to do: if adentified as sota on Derm1M-Bench, add to the list of teachers in the paper

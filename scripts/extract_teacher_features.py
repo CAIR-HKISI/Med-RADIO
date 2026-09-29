@@ -3,16 +3,7 @@
 Example
 -------
     accelerate launch scripts/extract_teacher_features.py \
-        --config configs/preprocessing/setting2_offline.yaml \
-        --modalities CT,MRI,US,Derm,Histo
-
-The script:
-1. Loads each teacher (frozen, eval, on the local accelerator device).
-2. Iterates the source image tars listed in `src/data/data.py::train_dir`.
-3. Per-tar, calls `feature_cache.extract.extract_shard` to write
-   `<output_root>/<modality>/<stem>.feat.tar` aligned with the source tar.
-4. Tar list is sliced across processes by `accelerate` (one process owns one
-   contiguous slice; no shared writer state).
+        --config configs/preprocessing/extract_features.yaml
 """
 
 from __future__ import annotations
@@ -30,19 +21,12 @@ import yaml
 from accelerate import Accelerator, InitProcessGroupKwargs
 from tqdm.auto import tqdm
 
-# Optional Ascend NPU support. Importing torch_npu monkey-patches torch so
-# that ``accelerate`` will pick up the NPU backend automatically.
-try:
-    import torch_npu  # noqa: F401
-except ImportError:
-    pass
-
 # Repo root on sys.path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.data.data_vit import train_dir, MODALITY_TO_MODEL  # noqa: E402
+from src.data.wds_streams import train_dir, MODALITY_TO_MODEL, apply_data_config  # noqa: E402
 from src.models import get_model_transform  # noqa: E402
 from src.preprocessing.feature_cache.dataset import (  # noqa: E402
     describe_transform_size,
@@ -81,7 +65,7 @@ def load_teacher_with_transform(teacher_yaml_path: str, device: torch.device):
     model.eval().to(device)
     for p in model.parameters():
         p.requires_grad = False
-    # transform: prefer get_model_transform via the yaml stem (e.g. unimed_b.yaml -> 'unimed_b')
+    # transform: prefer get_model_transform via the yaml stem (e.g. unimed.yaml -> 'unimed')
     name = Path(teacher_yaml_path).stem
     transform = get_model_transform(name)
     return name, model, transform
@@ -103,6 +87,7 @@ def main():
     }[args.autocast_dtype]
 
     cfg = load_yaml(args.config)
+    apply_data_config(cfg.get('data'))
     output_root: str = cfg['output_root']
     spatial_teacher_name: str = cfg.get('spatial_teacher')
 

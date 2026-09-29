@@ -1,4 +1,4 @@
-"""Distillation trainer for medical encoder."""
+"""Distillation trainer for Med-RADIO online multi-teacher training."""
 
 from typing import Dict, Any, List, Optional
 from tqdm import tqdm
@@ -56,7 +56,7 @@ def angular_distance(
     return theta ** 2
 
 def _freeze_teacher(teacher, device):
-    """准备教师：移到设备、eval模式、冻结参数"""
+    """eval"""
     if teacher is None:
         return None
     if isinstance(teacher, list):
@@ -101,10 +101,6 @@ class DistillationTrainer(BaseTrainer):
         """
         super().__init__(config, model, optimizer, scheduler, accelerator)
         
-        # Three-layer teacher structure
-        # self.imagenet_teacher = imagenet_teacher
-        # self.medical_general_teacher = medical_general_teacher
-        # self.medical_specific_teachers = medical_specific_teachers
         device = self.accelerator.device
         self.imagenet_teacher = _freeze_teacher(imagenet_teacher, device)
         self.medical_general_teacher = _freeze_teacher(medical_general_teacher, device)
@@ -167,7 +163,7 @@ class DistillationTrainer(BaseTrainer):
         if loss_type_raw == 'balanced':
             # 'balanced' mode: use single loss type with per-teacher balanced weights
             # Default to 'cosine' loss for balanced mode
-            self.loss_type = 'angle' # todo: replace with angle loss later
+            self.loss_type = 'angle'
             self.loss_weights = None  # Don't use mixed loss
         elif loss_type_raw == 'mixed':
             # 'mixed' mode: use multiple loss types weighted (ignores balanced_weights)
@@ -201,12 +197,6 @@ class DistillationTrainer(BaseTrainer):
                 projector.to(dtype=target_dtype, device=target_device)
         self._setup_projector_cache()
 
-        # ------------------------------------------------------------- #
-        # Stream-level multi-teacher balancer
-        # ------------------------------------------------------------- #
-        # Build the set of stream names that the trainer can actually
-        # produce a loss for in this run.  The naming convention matches
-        # the keys used downstream for logging.
         stream_names: List[str] = []
         static_weights: Dict[str, float] = {}
 
@@ -249,14 +239,6 @@ class DistillationTrainer(BaseTrainer):
             for n in stream_names:
                 print(f"    - {n}  (static_weight={static_weights[n]:.3f})")
 
-        # ------------------------------------------------------------- #
-        # Build NAME-keyed projector lookup tables.  The `medical_projectors`
-        # ModuleList on the student is laid out as
-        #     [medical_general?] + [specific_0, specific_1, ...]
-        # in the same order the configs are read in `train_v1.create_model`.
-        # We mirror that layout here so Layer-3 can look up the projector by
-        # modality name and never desync from the teacher list.
-        # ------------------------------------------------------------- #
         offset = 1 if self.medical_general_teacher is not None else 0
         self.specific_proj_idx: Dict[str, int] = {}
         for modality, t_idx in self.modality_to_specific_teacher.items():
@@ -418,7 +400,7 @@ class DistillationTrainer(BaseTrainer):
         5. Accumulate weighted losses and backpropagate
         """
         self.model.train()
-        # 添加epoch开始同步
+        # epoch
         self.accelerator.wait_for_everyone()
 
         if self.accelerator.is_main_process:
@@ -440,35 +422,15 @@ class DistillationTrainer(BaseTrainer):
                                   for k, v in x_enc_combined.items()}
             else:
                 x_enc_combined = [img.to(self.device) if hasattr(img, 'to') else img for img in x_enc_combined]
-            
-            # check x_enc_combined shape
-            print(f"\n Step {step}: x_enc_combined type: {type(x_enc_combined)}, shape: {x_enc_combined.shape if isinstance(x_enc_combined, torch.Tensor) else 'N/A'}")
 
-            # ====== 修复：通过 unwrap_model 检查是否有 encoder 属性 ======
-            # 但前向传播必须用 self.model（DDP-wrapped），不能用 unwrapped
+            # ====== unwrap_model encoder ======
+            # self.modelDDP-wrapped unwrapped
             unwrapped = self.accelerator.unwrap_model(self.model)
             if hasattr(unwrapped, 'encoder'):
-                student_features = self.model.module.encoder(x_enc_combined)  # DDP 下用 .module
+                student_features = self.model.module.encoder(x_enc_combined)  # DDP .module
             else:
                 student_features = self.model(x_enc_combined)
 
-            # 2. Student model forward pass - Use unwrapped model for DDP compatibility
-            # unwrapped_model = self.accelerator.unwrap_model(self.model) if self.accelerator else self.model
-
-            # if hasattr(unwrapped_model, 'encoder') and hasattr(unwrapped_model.encoder, 'processor'):
-            #     if isinstance(x_enc_combined, torch.Tensor):
-            #         x_enc_combined = {'pixel_values': x_enc_combined}
-            #     student_features = unwrapped_model.encoder(x_enc_combined)
-            # elif hasattr(unwrapped_model, 'encoder'):
-            #     student_features = unwrapped_model.encoder(x_enc_combined)
-            # else:
-            #     student_features = unwrapped_model(x_enc_combined)
-
-            # check student_features format
-            # print(student_features)
-
-
-            # 3. Extract student features (handle dict/tuple/tensor/list)
             if isinstance(student_features, dict):
                 student_feat = student_features.get('feat', student_features.get('cls'))
             elif isinstance(student_features, tuple):
@@ -488,7 +450,6 @@ class DistillationTrainer(BaseTrainer):
             # 4. Process each modality with three-layer teacher structure
             for modality, x_dist in x_dist_dict.items():
                 x_dist = x_dist.to(self.device)
-                print(f"Processing modality: {modality}, x_dist shape: {x_dist.shape}")
                 batch_size_mod = x_dist.shape[0]
                 student_feat_mod = student_feat[idx:idx+batch_size_mod]
                 idx += batch_size_mod
@@ -513,12 +474,6 @@ class DistillationTrainer(BaseTrainer):
                             teacher_feat = teacher_out
 
                     # Project student features using general_projectors[0]
-                    # if hasattr(self.model, 'general_projectors') and len(self.model.general_projectors) > 0:
-                    #     projector = self.model.general_projectors[0].to(dtype=torch.float32)
-                    #     student_feat_proj = projector(student_feat_mod.to(torch.float32))
-                    # else:
-                    #     student_feat_proj = student_feat_mod
-
                     projector = self._get_projector('general', 0)
                     if projector is not None:
                         student_feat_proj = projector(student_feat_mod.to(torch.float32))
@@ -551,12 +506,6 @@ class DistillationTrainer(BaseTrainer):
                                 teacher_feat = teacher_out
 
                         # Project student features using medical_projectors[0]
-                        # if hasattr(self.model, 'medical_projectors') and len(self.model.medical_projectors) > 0:
-                        #     projector = self.model.medical_projectors[0].to(dtype=torch.float32)
-                        #     student_feat_proj = projector(student_feat_mod.to(torch.float32))
-                        # else:
-                        #     student_feat_proj = student_feat_mod
-
                         projector = self._get_projector('medical', 0)
                         if projector is not None:
                             student_feat_proj = projector(student_feat_mod.to(torch.float32))
@@ -588,26 +537,14 @@ class DistillationTrainer(BaseTrainer):
                             else:
                                 teacher_feat = teacher_out
 
-                        # FIXED: Calculate projection index based on whether medical_general exists
-                        # If medical_general_teacher exists: projectors[0] is for general, [1+] for specific
-                        # If medical_general_teacher is None: projectors[0+] directly map to specific teachers
                         
                         if self.medical_general_teacher is not None:
                             medical_proj_idx = 1 + teacher_idx  # Offset by 1 (skip general teacher's projector)
                         else:
                             medical_proj_idx = teacher_idx  # No offset, direct mapping
-                        # Override with the name-keyed table built in __init__
-                        # (defensive: catches any drift between teacher list
-                        # order and projector layout).
                         medical_proj_idx = self.specific_proj_idx.get(
                             modality, medical_proj_idx,
                         )
-
-                        # if hasattr(self.model, 'medical_projectors') and medical_proj_idx < len(self.model.medical_projectors):
-                        #     projector = self.model.medical_projectors[medical_proj_idx].to(dtype=torch.float32)
-                        #     student_feat_proj = projector(student_feat_mod.to(torch.float32))
-                        # else:
-                        #     student_feat_proj = student_feat_mod
 
                         projector = self._get_projector('medical', medical_proj_idx)
                         if projector is not None:
@@ -615,9 +552,6 @@ class DistillationTrainer(BaseTrainer):
                         else:
                             student_feat_proj = student_feat_mod
 
-                        # Hard sanity check: student-side dim must match
-                        # teacher-side dim before the angular distance.
-                        # Mismatch ⇒ wrong projector slot was selected.
                         if student_feat_proj.shape[-1] != teacher_feat.shape[-1]:
                             raise RuntimeError(
                                 f"[Layer-3 dim mismatch] modality={modality} "
@@ -633,15 +567,8 @@ class DistillationTrainer(BaseTrainer):
 
             # 5. Combine per-stream losses via the balancer
             if len(stream_losses) > 0:
-                # Access the underlying module to read attributes (DDP wraps
-                # only forward).  Forward dispatch still goes through
-                # ``self.balancer`` so any DDP hooks fire correctly.
                 balancer_inner = self.accelerator.unwrap_model(self.balancer)
 
-                # AdaLoss does an internal EMA update; for DDP correctness
-                # we feed it cross-rank-averaged scalars so all ranks share
-                # the same buffer.  For other balancers the reduce is a
-                # no-op as far as the optimization step is concerned.
                 if isinstance(balancer_inner, AdaLossStreamBalancer) and self.accelerator.num_processes > 1:
                     reduced_for_ema: Dict[str, torch.Tensor] = {}
                     for k, v in stream_losses.items():
@@ -655,11 +582,6 @@ class DistillationTrainer(BaseTrainer):
                 else:
                     total_loss, used_weights = self.balancer(stream_losses)
 
-                # Mirror weights into teacher_losses for backward-compatible logging
-                # (used by the epoch-end summary print). The canonical
-                # per-step metrics dict is built later from stream_losses /
-                # used_weights directly so swanlab + jsonl get clean
-                # ``stream/<name>/{raw,weight,weighted}`` keys.
                 for k, w in used_weights.items():
                     teacher_losses[f'{k}_weight'] = float(w)
                     raw = stream_losses[k].item()
@@ -669,10 +591,6 @@ class DistillationTrainer(BaseTrainer):
             if len(stream_losses) > 0:
                 loss = total_loss
 
-                # Skip non-finite steps to avoid corrupting encoder weights.
-                # An uncertainty/adaloss balancer with a runaway weight, or
-                # a single bad batch, can produce inf/NaN loss; without this
-                # guard one bad step poisons all downstream training.
                 if not torch.isfinite(loss):
                     if self.accelerator.is_main_process:
                         print(
@@ -685,10 +603,6 @@ class DistillationTrainer(BaseTrainer):
                     continue
 
                 self.accelerator.backward(loss)
-            # if len(teacher_losses) > 0:
-            #     self.accelerator.backward(total_loss)
-                
-                # Gradient clipping
                 grad_clip = self.config.get('advanced', {}).get('gradient_clip', 
                                                                   self.config.get('grad_clip', 0))
                 if grad_clip > 0:
@@ -725,9 +639,6 @@ class DistillationTrainer(BaseTrainer):
                         raw_v = stream_losses[sname].item()
                         metrics[f'stream/{sname}/weighted'] = float(w) * raw_v
 
-                    # Expose balancer's internal learnable / EMA state so
-                    # users can plot how the dynamic weights drift over
-                    # training. Cheap to do every 16 steps.
                     bal_inner = self.accelerator.unwrap_model(self.balancer)
                     if hasattr(bal_inner, 'sigma'):  # uncertainty
                         sig = bal_inner.sigma.detach().cpu().tolist()
@@ -755,7 +666,7 @@ class DistillationTrainer(BaseTrainer):
                     pbar.set_postfix(pbar_metrics)
                 
                 self.global_step += 1
-            # 在每个 step 结束后清理 GPU 缓存
+            # step GPU
             if step % 10 == 0:
                 torch.cuda.empty_cache()
 
@@ -813,12 +724,7 @@ class DistillationTrainer(BaseTrainer):
         # Average metrics
         epoch_metrics['total_loss'] /= num_batches
         # Gather metrics across all GPUs
-        # if self.accelerator.num_processes > 1:
-        # total_loss_tensor = torch.tensor(epoch_metrics['total_loss'], device=self.accelerator.device)
-        # gathered_loss = self.accelerator.gather(total_loss_tensor)
-        # epoch_metrics['total_loss'] = gathered_loss.mean().item()
-
-            # epoch结束同步
+            # epoch
         self.accelerator.wait_for_everyone()
         
         return epoch_metrics

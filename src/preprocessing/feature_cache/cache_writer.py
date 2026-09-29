@@ -87,7 +87,7 @@ class ShardWriter:
     """Stream samples into a tar shard. Use as a context manager.
 
     Sample = dict of {member_suffix: bytes-or-tensor-or-str}, plus a `__key__`.
-    Suffix examples: 'cls.unimed_b.npy', 'patch.unimed_b.npy', 'imghash.txt'.
+    Suffix examples: 'cls.unimed.npy', 'patch.unimed.npy', 'imghash.txt'.
     """
 
     def __init__(self, path: str):

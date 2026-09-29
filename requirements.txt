@@ -4,7 +4,6 @@ accelerate
 transformers
 timm
 webdataset
-diffusers
 einops
 numpy
 pillow
@@ -12,8 +11,8 @@ pyyaml
 tqdm
 pandas
 scikit-learn
-matplotlib
-wandb
 huggingface_hub
 open_clip_torch
 requests
+# optional online dashboard (trainers degrade gracefully if missing)
+swanlab

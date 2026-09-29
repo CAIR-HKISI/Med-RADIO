@@ -1,17 +1,17 @@
 """Offline data pipeline for teacher-feature extraction.
 
-Design contract (different from the online ``data_vit`` pipeline):
+Design contract (different from the online ``wds_streams`` pipeline):
 
-* The online pipeline (``src/data/data_vit.py``) feeds a single 224x224 tensor
-  to BOTH the student and the teacher; teachers like UniMed (336) or
-  CheXFound (512) then upsample it inside their forward pass. That is the
-  right tradeoff for distillation throughput, but for offline cache extraction
-  it is lossy: a 800x600 source image goes 800x600 -> 224 -> 336.
+* The online pipeline (``src/data/wds_streams.py``) feeds a single 224x224 tensor
+  to BOTH the student and the teacher; teachers like UniMed (336) then upsample
+  it inside their forward pass. That is the right tradeoff for distillation
+  throughput, but for offline cache extraction it is lossy: a 800x600 source
+  image goes 800x600 -> 224 -> 336.
 
 * This offline pipeline is per-teacher: each teacher receives the **original
   PIL image** straight from the WebDataset tar, and its own transform decides
-  the native input size (UniMed -> 336, URFM/GPFM -> 224, CheXFound -> 512,
-  Curia -> HF AutoImageProcessor default). No shared 224 intermediate.
+  the native input size (UniMed -> 336, URFM/GPFM -> 224, Curia -> HF
+  AutoImageProcessor default). No shared 224 intermediate.
 
 The public surface is intentionally tiny:
     - ``iter_image_tar``        : PIL iterator over a wds image tar.
@@ -35,7 +35,7 @@ from PIL import Image, ImageFile
 from .cache_writer import sha1_short
 
 # Some upstream tars contain truncated JPEGs; keep behavior consistent with
-# the online pipeline (data_vit sets the same flag).
+# the online pipeline (wds_streams sets the same flag).
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 

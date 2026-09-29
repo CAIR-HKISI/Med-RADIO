@@ -1,0 +1,18 @@
+# python scripts/train_lincls.py --config configs/lincls/linear_probe.yaml
+
+batch_size: 256
+epochs: 50
+warmup_epochs: 0
+image_size: 224
+weight_decay: 0.01
+num_workers: 4
+swanlab_project: Med-RADIO-lincls
+swanlab_mode: online
+experiment_name: linear_probe
+experiment_notes: "Linear probing on internal benchmarks"
+blr: 1.0e-3
+lr: null
+resume: null
+pretrained: /path/to/experiments/distill_online/checkpoints/epoch_009.pt
+model_name: vit_student
+freeze: true

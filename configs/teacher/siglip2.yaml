@@ -1,6 +1,0 @@
-# SigLIP2 Teacher Configuration
-target: src.models.teachers.siglip2.SigLIP2
-params:
-  pretrained_path: src/pretrained_models/siglip2-so400m-patch14-384
-  freeze: true
-output_dim: 1152

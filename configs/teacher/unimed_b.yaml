@@ -1,7 +1,0 @@
-# UniMed Teacher Configuration
-target: src.models.teachers.unimed_b.UniMed
-params:
-  pretrained_path: src/pretrained_models/unimed/unimed_clip_vit_b16.pt
-  freeze: true
-output_cls_dim: 512
-output_patch_dim: 768

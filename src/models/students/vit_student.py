@@ -17,8 +17,8 @@ class ViTStudent(nn.Module):
         self.processor = AutoImageProcessor.from_pretrained(pretrained_path)
         self.fc = nn.Identity()
         if hasattr(self.encoder, 'pooler'):
-            print("替换 pooler 为 Identity，保留属性但移除可学习参数")
-            self.encoder.pooler = nn.Identity()               # 或 self.encoder.pooler = None
+            print(" pooler Identity")
+            self.encoder.pooler = nn.Identity()               # self.encoder.pooler = None
         
         if freeze:
             self.encoder.eval().requires_grad_(False)
@@ -34,7 +34,7 @@ class ViTStudent(nn.Module):
             outputs = self.encoder(pixel_values=x)
         
         sequence_output = outputs.last_hidden_state
-        # print(sequence_output.shape)  # e.g., torch.Size([1, 197, 768])  # 注释掉，避免训练日志冗余
+        # print(sequence_output.shape) # e.g., torch.Size([1, 197, 768])
         cls_token = sequence_output[:, 0]
         patch_tokens = sequence_output[:, 1:]
         

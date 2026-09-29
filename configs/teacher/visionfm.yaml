@@ -1,7 +1,0 @@
-# VisionFM Teacher Configuration (General medical vision foundation model)
-target: src.models.teachers.visionfm.VisionFM
-params:
-  pretrained_path: src/pretrained_models/visionfm/visionfm.pth
-  freeze: true
-output_cls_dim: 768
-output_patch_dim: 768

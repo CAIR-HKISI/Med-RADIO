@@ -1,7 +1,0 @@
-# EyeCLIP Teacher Configuration (Fundus imaging)
-target: src.models.teachers.eyeclip.EyeCLIP
-params:
-  pretrained_path: src/pretrained_models/eyeclip/eyeclip_visual.pt
-  freeze: true
-output_cls_dim: 768
-output_patch_dim: 768

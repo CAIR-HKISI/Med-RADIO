@@ -1,0 +1,29 @@
+# Feature extraction for optional offline distillation (see distill_offline.yaml).
+
+output_root: /path/to/feat_cache_med_radio
+
+modalities: [multi_modal, CT, MRI, US, Derm, Histo]
+
+spatial_teacher: unimed
+
+teachers:
+  - name: unimed
+    config_path: configs/teacher/unimed.yaml
+    modalities: [multi_modal, CT, MRI, US, Derm, Histo]
+    extract_patch: true
+
+  - name: curia
+    config_path: configs/teacher/curia.yaml
+    modalities: [CT, MRI]
+
+  - name: urfm
+    config_path: configs/teacher/urfm.yaml
+    modalities: [US]
+
+  - name: panderm
+    config_path: configs/teacher/panderm.yaml
+    modalities: [Derm]
+
+  - name: gpfm
+    config_path: configs/teacher/gpfm.yaml
+    modalities: [Histo]
