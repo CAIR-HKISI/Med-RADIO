@@ -1,14 +1,8 @@
 # Med-RADIO
-
-Official code for **Med-RADIO**, from the
-[Centre for Artificial Intelligence and Robotics (CAIR)](https://www.cair-cas.org.hk/),
-Hong Kong Institute of Science & Innovation, Chinese Academy of Sciences (CAS).
-
 **Med-RADIO** compresses complementary knowledge from a medical generalist and modality specialists into one student vision encoder via multi-teacher distillation. Teachers stay frozen; only the student and lightweight translator heads are trained. At inference, teachers and translators are discarded.
 
 This repository provides online multi-teacher distillation, optional offline feature-cache training, linear probing / fine-tuning, and teacher angular-dispersion estimation.
 
-**Repository:** [github.com/CAIR-HKISI/Med-RADIO](https://github.com/CAIR-HKISI/Med-RADIO)
 
 ## Features
 
